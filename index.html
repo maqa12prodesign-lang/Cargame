@@ -1,0 +1,3281 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sonsuz Araba Yarışı</title>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.162.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.162.0/examples/jsm/"
+        }
+    }
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            font-family: 'Arial', sans-serif;
+        }
+
+        body {
+            overflow: hidden;
+            background: #000;
+            color: #fff;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        /* Copyright Uyarısı */
+        #copyrightWarning {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #8B0000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            animation: fadeOut 3s ease-in-out forwards;
+        }
+
+        @keyframes fadeOut {
+            0% {
+                opacity: 1;
+            }
+
+            70% {
+                opacity: 1;
+            }
+
+            100% {
+                opacity: 0;
+                display: none;
+            }
+        }
+
+        .copyright-text {
+            font-size: 2.5rem;
+            color: white;
+            text-align: center;
+            text-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+            animation: pulse 1.5s infinite;
+        }
+
+        .copyright-subtext {
+            font-size: 1.2rem;
+            color: #FFD700;
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.05);
+            }
+
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        /* Loading Ekranı */
+        #loadingScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 0.8s ease;
+        }
+
+        .loading-container {
+            width: 80%;
+            max-width: 800px;
+            text-align: center;
+        }
+
+        .loading-title {
+            font-size: 3rem;
+            margin-bottom: 30px;
+            background: linear-gradient(to right, #ff6b6b, #4ecdc4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-shadow: 0 0 15px rgba(78, 205, 196, 0.7);
+            animation: titleGlow 2s infinite alternate;
+        }
+
+        @keyframes titleGlow {
+            0% {
+                text-shadow: 0 0 10px rgba(255, 107, 107, 0.5);
+            }
+
+            100% {
+                text-shadow: 0 0 20px rgba(78, 205, 196, 0.8);
+            }
+        }
+
+        .loading-car-track {
+            width: 100%;
+            height: 120px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+            margin: 30px 0;
+            position: relative;
+            overflow: hidden;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .loading-car-container {
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            transition: left 0.3s ease-out;
+        }
+
+        .loading-car {
+            width: 60px;
+            height: 30px;
+            background: linear-gradient(135deg, #ff6b6b, #ff3b30);
+            border-radius: 8px 8px 3px 3px;
+            position: relative;
+            transform: translateX(0);
+        }
+
+        .loading-car::before {
+            content: '';
+            position: absolute;
+            top: -10px;
+            left: 5px;
+            right: 5px;
+            height: 15px;
+            background: linear-gradient(135deg, #ff6b6b, #ff3b30);
+            border-radius: 10px 10px 0 0;
+        }
+
+        .loading-car-wheel {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: #222;
+            border-radius: 50%;
+            bottom: -6px;
+            animation: wheelSpin 1s linear infinite;
+        }
+
+        .loading-car-wheel.front {
+            right: 8px;
+        }
+
+        .loading-car-wheel.back {
+            left: 8px;
+        }
+
+        @keyframes wheelSpin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-progress-text {
+            font-size: 2.2rem;
+            font-weight: bold;
+            color: #4ecdc4;
+            margin-bottom: 15px;
+            text-shadow: 0 0 10px rgba(78, 205, 196, 0.8);
+        }
+
+        .loading-details {
+            font-size: 1.2rem;
+            color: #aaa;
+            margin-top: 20px;
+            min-height: 30px;
+        }
+
+        /* Oyun Başlatma Loading */
+        #gameLoadingScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 950;
+        }
+
+        .game-loading-content {
+            text-align: center;
+            max-width: 600px;
+            width: 90%;
+        }
+
+        .game-loading-title {
+            font-size: 2.5rem;
+            color: #4ecdc4;
+            margin-bottom: 30px;
+            text-shadow: 0 0 15px rgba(78, 205, 196, 0.8);
+            animation: pulse 2s infinite;
+        }
+
+        .game-loading-subtitle {
+            font-size: 1.5rem;
+            color: #ff6b6b;
+            margin-bottom: 40px;
+        }
+
+        .race-track {
+            width: 100%;
+            height: 80px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 10px;
+            margin: 30px 0;
+            position: relative;
+            overflow: hidden;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .race-car {
+            position: absolute;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 50px;
+            height: 25px;
+            background: linear-gradient(135deg, #4ecdc4, #ff6b6b);
+            border-radius: 6px 6px 2px 2px;
+            animation: raceCarMove 1.5s ease-in-out infinite;
+        }
+
+        .race-car::before {
+            content: '';
+            position: absolute;
+            top: -8px;
+            left: 4px;
+            right: 4px;
+            height: 12px;
+            background: linear-gradient(135deg, #4ecdc4, #ff6b6b);
+            border-radius: 8px 8px 0 0;
+        }
+
+        @keyframes raceCarMove {
+
+            0%,
+            100% {
+                transform: translateY(-50%) translateX(0);
+            }
+
+            50% {
+                transform: translateY(-50%) translateX(10px);
+            }
+        }
+
+        .game-loading-text {
+            font-size: 1.3rem;
+            color: #aaa;
+            margin-top: 20px;
+        }
+
+        /* Geliştirilmiş Lobi Ekranı */
+        #lobbyScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%);
+            display: none;
+            flex-direction: column;
+            z-index: 900;
+            overflow: auto;
+            padding: 20px;
+        }
+
+        .lobby-header {
+            padding: 20px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 20px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .lobby-title {
+            font-size: 2.8rem;
+            background: linear-gradient(to right, #ff6b6b, #4ecdc4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        .lobby-subtitle {
+            font-size: 1.4rem;
+            color: #aaa;
+            margin-bottom: 10px;
+        }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            gap: 30px;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .car-preview-section {
+            flex: 3;
+            display: flex;
+            flex-direction: column;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 20px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            min-height: 600px;
+        }
+
+        .car-preview-container {
+            flex: 1;
+            width: 100%;
+            height: 500px;
+            margin: 0 auto;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 500px;
+        }
+
+        #carPreviewCanvas {
+            width: 100% !important;
+            height: 100% !important;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+            border: 3px solid rgba(255, 107, 107, 0.3);
+            box-shadow: 0 0 30px rgba(255, 107, 107, 0.3);
+            object-fit: contain;
+        }
+
+        .car-controls-section {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 20px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            min-height: 600px;
+            position: relative;
+        }
+
+        .car-info {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 25px;
+            border-radius: 15px;
+            border: 2px solid rgba(255, 107, 107, 0.3);
+            margin-bottom: 20px;
+        }
+
+        .car-name {
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            color: #fff;
+            text-shadow: 0 0 15px rgba(0, 0, 0, 0.8);
+        }
+
+        .car-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-item {
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 1.2rem;
+            text-align: center;
+        }
+
+        .car-selection-controls {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .selection-btn {
+            padding: 20px;
+            background: linear-gradient(135deg, #2c3e50, #4a6491);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-size: 1.3rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            min-height: 70px;
+        }
+
+        .selection-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .selection-btn.active {
+            background: linear-gradient(135deg, #ff6b6b, #4ecdc4);
+        }
+
+        .navigation-buttons {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 30px 0;
+        }
+
+        .nav-btn {
+            width: 70px;
+            height: 70px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 50%;
+            border: none;
+            color: white;
+            font-size: 2.5rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.3s;
+        }
+
+        .nav-btn:hover {
+            background: rgba(255, 107, 107, 0.9);
+            transform: scale(1.1);
+        }
+
+        .car-index {
+            font-size: 1.5rem;
+            color: #4ecdc4;
+            padding: 10px 30px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 50px;
+        }
+
+        .start-btn {
+            padding: 25px 60px;
+            background: linear-gradient(135deg, #ff6b6b, #4ecdc4);
+            border: none;
+            border-radius: 20px;
+            color: white;
+            font-size: 1.8rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 20px;
+            box-shadow: 0 10px 30px rgba(255, 107, 107, 0.5);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            width: 100%;
+        }
+
+        .start-btn:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 40px rgba(255, 107, 107, 0.8);
+            background: linear-gradient(135deg, #ff5252, #34d399);
+        }
+
+        /* Oyun Ekranı */
+        #gameScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            z-index: 800;
+        }
+
+        /* Oyun UI - GELİŞTİRİLMİŞ */
+        #gameUI {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 700;
+        }
+
+        .score-display {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px 30px;
+            border-radius: 15px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #4ecdc4;
+            border: 2px solid rgba(78, 205, 196, 0.4);
+            box-shadow: 0 0 20px rgba(78, 205, 196, 0.6);
+            backdrop-filter: blur(5px);
+        }
+
+        .speed-display {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px 30px;
+            border-radius: 15px;
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #ff6b6b;
+            border: 2px solid rgba(255, 107, 107, 0.4);
+            box-shadow: 0 0 20px rgba(255, 107, 107, 0.6);
+            backdrop-filter: blur(5px);
+        }
+
+        /* Yeni UI Elementleri */
+        .money-display {
+            position: absolute;
+            top: 80px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 25px;
+            border-radius: 10px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #FFD700;
+            border: 2px solid rgba(255, 215, 0, 0.4);
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+            backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .turbo-bar-container {
+            position: absolute;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            overflow: hidden;
+            backdrop-filter: blur(5px);
+            pointer-events: none;
+        }
+
+        .turbo-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(to right, #ff6b6b, #ff9500, #ffcc00);
+            border-radius: 8px;
+            transition: width 0.1s linear;
+        }
+
+        .turbo-indicator {
+            position: absolute;
+            bottom: 150px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ffcc00;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(255, 204, 0, 0.8);
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+
+        .mission-display {
+            position: absolute;
+            top: 130px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px 20px;
+            border-radius: 10px;
+            font-size: 1rem;
+            color: #5AC8FA;
+            border: 2px solid rgba(90, 200, 250, 0.4);
+            box-shadow: 0 0 15px rgba(90, 200, 250, 0.5);
+            backdrop-filter: blur(5px);
+            max-width: 300px;
+            pointer-events: none;
+        }
+
+        .mission-progress {
+            margin-top: 8px;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .mission-progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(to right, #5AC8FA, #007AFF);
+            border-radius: 3px;
+            transition: width 0.3s;
+        }
+
+        /* Turbo Butonu */
+        .turbo-btn {
+            position: absolute;
+            bottom: 30px;
+            right: 20px;
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #ff6b6b, #ff9500);
+            border: none;
+            border-radius: 50%;
+            color: white;
+            font-size: 1.8rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            box-shadow: 0 0 20px rgba(255, 107, 107, 0.7);
+            z-index: 701;
+            transition: all 0.3s;
+        }
+
+        .turbo-btn:active {
+            transform: scale(0.95);
+            box-shadow: 0 0 30px rgba(255, 107, 107, 0.9);
+        }
+
+        .turbo-btn.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background: linear-gradient(135deg, #666, #888);
+        }
+
+        /* Pause Menüsü */
+        .pause-btn {
+            position: absolute;
+            top: 90px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 1.8rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            cursor: pointer;
+            z-index: 701;
+        }
+
+        #pauseScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1001;
+        }
+
+        .pause-content {
+            background: linear-gradient(135deg, rgba(30, 30, 40, 0.95) 0%, rgba(20, 20, 30, 0.95) 100%);
+            padding: 40px;
+            border-radius: 20px;
+            border: 3px solid #4ecdc4;
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+        }
+
+        .pause-title {
+            font-size: 2.5rem;
+            color: #4ecdc4;
+            margin-bottom: 30px;
+        }
+
+        .settings-group {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .settings-title {
+            color: #ff6b6b;
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+        }
+
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .setting-label {
+            color: #fff;
+            font-size: 1.1rem;
+        }
+
+        .toggle-switch {
+            width: 60px;
+            height: 30px;
+            background: #444;
+            border-radius: 15px;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .toggle-switch.active {
+            background: #4ecdc4;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 24px;
+            height: 24px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.3s;
+        }
+
+        .toggle-switch.active .toggle-slider {
+            transform: translateX(30px);
+        }
+
+        .pause-buttons {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 30px;
+        }
+
+        .pause-action-btn {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #2c3e50, #4a6491);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .pause-action-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .pause-action-btn.continue {
+            background: linear-gradient(135deg, #4ecdc4, #2ecc71);
+        }
+
+        /* Near Miss Efekti */
+        .near-miss-effect {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.3);
+            pointer-events: none;
+            opacity: 0;
+            z-index: 699;
+            transition: opacity 0.2s;
+        }
+
+        .bonus-popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 700;
+            animation: bonusFloat 2s ease-out forwards;
+        }
+
+        @keyframes bonusFloat {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.5);
+            }
+
+            20% {
+                opacity: 1;
+                transform: translate(-50%, -100%) scale(1.2);
+            }
+
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -200%) scale(1);
+            }
+        }
+
+        /* Game Over Ekranı */
+        #gameOverScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .game-over-content {
+            text-align: center;
+            background: linear-gradient(135deg, rgba(30, 30, 40, 0.95) 0%, rgba(20, 20, 30, 0.95) 100%);
+            padding: 50px;
+            border-radius: 25px;
+            border: 3px solid #ff6b6b;
+            box-shadow: 0 0 50px rgba(255, 107, 107, 0.8);
+            max-width: 600px;
+            width: 90%;
+            animation: slideIn 0.5s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .game-over-title {
+            font-size: 3rem;
+            color: #ff6b6b;
+            margin-bottom: 25px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-shadow: 0 0 25px rgba(255, 107, 107, 0.9);
+        }
+
+        .final-score {
+            font-size: 2.5rem;
+            color: #4ecdc4;
+            margin-bottom: 30px;
+            text-shadow: 0 0 20px rgba(78, 205, 196, 0.8);
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 15px;
+            border: 2px solid rgba(78, 205, 196, 0.5);
+        }
+
+        .game-over-message {
+            font-size: 1.4rem;
+            color: #ccc;
+            margin-bottom: 35px;
+            line-height: 1.7;
+        }
+
+        .restart-btn {
+            padding: 20px 50px;
+            background: linear-gradient(135deg, #ff6b6b, #4ecdc4);
+            border: none;
+            border-radius: 15px;
+            color: white;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 25px;
+            letter-spacing: 1.5px;
+            box-shadow: 0 10px 25px rgba(255, 107, 107, 0.5);
+        }
+
+        .restart-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(255, 107, 107, 0.8);
+            background: linear-gradient(135deg, #ff5252, #34d399);
+        }
+
+        /* Mobil Kontroller */
+        .mobile-controls {
+            position: absolute;
+            bottom: 40px;
+            left: 0;
+            right: 0;
+            display: none;
+            justify-content: space-between;
+            padding: 0 40px;
+            pointer-events: auto;
+            gap: 20px;
+        }
+
+        .mobile-btn {
+            flex: 1;
+            max-width: 120px;
+            height: 100px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 20px;
+            border: 5px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 2.5rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0.9;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.7);
+            touch-action: manipulation;
+            margin: 0 10px;
+        }
+
+        .mobile-btn:active {
+            background: rgba(255, 107, 107, 0.9);
+            transform: scale(0.95);
+        }
+
+        .camera-btn {
+            position: absolute;
+            top: 90px;
+            right: 20px;
+            width: 70px;
+            height: 70px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 1.5rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(5px);
+        }
+
+        /* Upgrade UI */
+        .upgrade-item {
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .upgrade-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .upgrade-name {
+            font-size: 1.1rem;
+            color: #fff;
+        }
+
+        .upgrade-level {
+            color: #4ecdc4;
+            font-weight: bold;
+        }
+
+        .upgrade-cost {
+            color: #FFD700;
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+        }
+
+        .upgrade-btn {
+            width: 100%;
+            padding: 8px;
+            background: linear-gradient(135deg, #2c3e50, #4a6491);
+            border: none;
+            border-radius: 5px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upgrade-btn:hover {
+            background: linear-gradient(135deg, #4a6491, #5d7cb9);
+        }
+
+        .upgrade-btn.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Oyun İçi Kontroller */
+        .game-controls {
+            position: absolute;
+            bottom: 30px;
+            left: 20px;
+            display: flex;
+            gap: 15px;
+            pointer-events: auto;
+        }
+
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            background: rgba(0, 0, 0, 0.7);
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 1.5rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Responsive Tasarım */
+        @media (max-width: 1200px) {
+            .main-container {
+                flex-direction: column;
+                max-width: 900px;
+            }
+
+            .car-preview-container {
+                height: 450px;
+            }
+
+            .loading-title {
+                font-size: 2.5rem;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .copyright-text {
+                font-size: 1.8rem;
+            }
+
+            .copyright-subtext {
+                font-size: 1rem;
+                padding: 0 20px;
+            }
+
+            .loading-title {
+                font-size: 2rem;
+            }
+
+            .loading-car-track {
+                height: 90px;
+            }
+
+            .loading-car {
+                width: 50px;
+                height: 25px;
+            }
+
+            .loading-progress-text {
+                font-size: 1.8rem;
+            }
+
+            .lobby-title {
+                font-size: 2rem;
+            }
+
+            .main-container {
+                padding: 10px;
+                flex-direction: column;
+                gap: 20px;
+            }
+
+            .car-preview-section,
+            .car-controls-section {
+                width: 100%;
+                min-height: auto;
+                padding: 15px;
+            }
+
+            .car-preview-container {
+                height: 350px;
+                min-height: 350px;
+            }
+
+            .car-controls-section {
+                gap: 15px;
+            }
+
+            .car-name {
+                font-size: 2rem;
+            }
+
+            .car-stats {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .car-selection-controls {
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+
+            .selection-btn {
+                min-height: 60px;
+                font-size: 1.1rem;
+                padding: 15px;
+            }
+
+            .nav-btn {
+                width: 60px;
+                height: 60px;
+                font-size: 2rem;
+            }
+
+            .start-btn {
+                padding: 20px 40px;
+                font-size: 1.5rem;
+            }
+
+            .mobile-controls {
+                display: flex;
+                padding: 0 30px;
+            }
+
+            .mobile-btn {
+                width: 85px;
+                height: 85px;
+                font-size: 2.2rem;
+            }
+
+            .score-display,
+            .speed-display {
+                font-size: 1.4rem;
+                padding: 15px 25px;
+            }
+
+            .money-display {
+                top: 70px;
+                font-size: 1.2rem;
+                padding: 12px 20px;
+            }
+
+            .mission-display {
+                top: 120px;
+                font-size: 0.9rem;
+                max-width: 250px;
+            }
+
+            .turbo-bar-container {
+                width: 250px;
+                bottom: 150px;
+            }
+
+            .turbo-btn {
+                bottom: 30px;
+                right: 20px;
+                width: 70px;
+                height: 70px;
+                font-size: 1.5rem;
+            }
+
+            .game-over-title {
+                font-size: 2rem;
+            }
+
+            .final-score {
+                font-size: 1.8rem;
+            }
+
+            .game-over-content {
+                padding: 30px;
+            }
+
+            .game-loading-title {
+                font-size: 2rem;
+            }
+
+            .game-loading-subtitle {
+                font-size: 1.2rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .lobby-title {
+                font-size: 1.8rem;
+            }
+
+            .lobby-subtitle {
+                font-size: 1.1rem;
+            }
+
+            .car-preview-container {
+                height: 300px;
+                min-height: 300px;
+            }
+
+            .mobile-btn {
+                width: 80px;
+                height: 80px;
+                font-size: 2rem;
+            }
+
+            .camera-btn {
+                width: 60px;
+                height: 60px;
+                top: 80px;
+            }
+
+            .loading-title {
+                font-size: 1.8rem;
+            }
+
+            .loading-car-track {
+                height: 70px;
+            }
+
+            .car-name {
+                font-size: 1.8rem;
+            }
+
+            .start-btn {
+                padding: 18px 35px;
+                font-size: 1.3rem;
+            }
+
+            .turbo-bar-container {
+                width: 200px;
+                bottom: 160px;
+            }
+
+            .turbo-btn {
+                bottom: 30px;
+                right: 15px;
+                width: 60px;
+                height: 60px;
+                font-size: 1.3rem;
+            }
+
+            .car-selection-controls {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 360px) {
+            .car-preview-container {
+                height: 250px;
+                min-height: 250px;
+            }
+
+            .car-name {
+                font-size: 1.6rem;
+            }
+
+            .selection-btn {
+                font-size: 1rem;
+                padding: 12px;
+            }
+
+            .turbo-bar-container {
+                width: 180px;
+                bottom: 170px;
+            }
+
+            .mobile-btn {
+                width: 70px;
+                height: 70px;
+                font-size: 1.8rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Copyright Uyarısı -->
+    <div id="copyrightWarning">
+        <div class="copyright-text">⚠️ BU OYUN MEHEMMED ESGERLI'YE AİTTİR ⚠️</div>
+        <div class="copyright-subtext">Tüm hakları saklıdır. İzinsiz kopyalanamaz, dağıtılamaz.</div>
+    </div>
+
+    <!-- İlk Loading Ekranı -->
+    <div id="loadingScreen">
+        <div class="loading-container">
+            <h1 class="loading-title">Sonsuz Araba Yarışı</h1>
+
+            <div class="loading-car-track">
+                <div class="loading-car-container" id="loadingCar">
+                    <div class="loading-car">
+                        <div class="loading-car-wheel front"></div>
+                        <div class="loading-car-wheel back"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="loading-progress-text" id="loadingProgress">%0</div>
+            <div class="loading-details" id="loadingDetails">Oyun başlatılıyor...</div>
+        </div>
+    </div>
+
+    <!-- Oyun Başlatma Loading -->
+    <div id="gameLoadingScreen">
+        <div class="game-loading-content">
+            <h1 class="game-loading-title">YARIŞA HAZIRLANIYOR...</h1>
+            <div class="game-loading-subtitle" id="gameLoadingSubtitle">Araçlar yola çıkıyor...</div>
+
+            <div class="race-track">
+                <div class="race-car"></div>
+            </div>
+
+            <div class="game-loading-text" id="gameLoadingText">Yarış pisti hazırlanıyor...</div>
+        </div>
+    </div>
+
+    <!-- Lobi Ekranı -->
+    <div id="lobbyScreen">
+        <div class="lobby-header">
+            <h1 class="lobby-title">Sonsuz Araba Yarışı</h1>
+            <p class="lobby-subtitle">Arabanı seç ve şehirde yarışa hazırlan!</p>
+        </div>
+
+        <div class="main-container">
+            <div class="car-preview-section">
+                <div class="car-preview-container">
+                    <canvas id="carPreviewCanvas"></canvas>
+                </div>
+            </div>
+
+            <div class="car-controls-section">
+                <div class="car-info">
+                    <h2 class="car-name" id="carName">Spor Araba 1</h2>
+                    <div class="car-stats">
+                        <div class="stat-item">Hız: <span id="carSpeed">200</span> km/h</div>
+                        <div class="stat-item">Turbo: <span id="carTurbo">Seviye 1</span></div>
+                        <div class="stat-item">Motor: <span id="carEngine">Seviye 1</span></div>
+                    </div>
+                    <div class="stat-item" style="grid-column: 1 / -1;">
+                        Para: <span id="lobbyMoney">0</span> ₺
+                    </div>
+                    <p style="color: #aaa; margin-top: 15px; font-size: 1.1rem;">
+                        Kontroller:<br>
+                        PC: A/D veya ←/→ tuşları<br>
+                        Mobil: Ekrandaki butonlar<br>
+                        Kamera: C tuşu veya 📷 butonu<br>
+                        Turbo: Space veya Turbo butonu
+                    </p>
+                </div>
+
+                <div class="car-selection-controls">
+                    <button class="selection-btn active" id="colorBtn">
+                        <span>🎨</span> Renk Değiştir
+                    </button>
+                    <button class="selection-btn" id="turboBtn">
+                        <span>🔥</span> Turbo Seviyesi
+                    </button>
+                    <button class="selection-btn" id="engineBtn">
+                        <span>🛠️</span> Motor Gücü
+                    </button>
+                    <button class="selection-btn" id="infoBtn">
+                        <span>ℹ️</span> Araç Bilgisi
+                    </button>
+                </div>
+
+                <!-- Upgrade Bölümü -->
+                <div class="settings-group">
+                    <h3 class="settings-title">UPGRADELER</h3>
+                    <div id="upgradesContainer">
+                        <!-- Upgrade'ler dinamik olarak eklenecek -->
+                    </div>
+                </div>
+
+                <div class="navigation-buttons">
+                    <button class="nav-btn" id="prevCar">&#10094;</button>
+                    <div class="car-index" id="carIndex">1 / 7</div>
+                    <button class="nav-btn" id="nextCar">&#10095;</button>
+                </div>
+
+                <button class="start-btn" id="startGame">
+                    🚀 YARIŞA BAŞLA
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Oyun Ekranı -->
+    <div id="gameScreen">
+        <div id="gameUI">
+            <div class="score-display">
+                Skor: <span id="currentScore">0</span>
+            </div>
+            <div class="speed-display">
+                Hız: <span id="currentSpeed">0</span> km/h
+            </div>
+            <div class="money-display">
+                💰 <span id="currentMoney">0</span> ₺
+            </div>
+            <div class="mission-display" id="missionDisplay">
+                <div id="missionText">Görev: 0/5 Near Miss</div>
+                <div class="mission-progress">
+                    <div class="mission-progress-bar" id="missionProgressBar"></div>
+                </div>
+            </div>
+
+            <div class="turbo-bar-container">
+                <div class="turbo-bar" id="turboBar"></div>
+            </div>
+            <div class="turbo-indicator" id="turboIndicator">TURBO!</div>
+
+            <button class="camera-btn" id="changeCamera">
+                📷
+            </button>
+            <button class="pause-btn" id="pauseBtn">⏸️</button>
+            <button class="turbo-btn" id="turboButton">🔥</button>
+
+            <!-- Near Miss Efekti -->
+            <div class="near-miss-effect" id="nearMissEffect"></div>
+
+            <div class="mobile-controls">
+                <div class="mobile-btn" id="leftBtn">&#10094;</div>
+                <div class="mobile-btn" id="rightBtn">&#10095;</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pause Menüsü -->
+    <div id="pauseScreen">
+        <div class="pause-content">
+            <h1 class="pause-title">PAUSE</h1>
+
+            <div class="settings-group">
+                <h3 class="settings-title">AYARLAR</h3>
+                <div class="setting-item">
+                    <span class="setting-label">Kamera Titremesi</span>
+                    <div class="toggle-switch" id="cameraShakeToggle">
+                        <div class="toggle-slider"></div>
+                    </div>
+                </div>
+                <div class="setting-item">
+                    <span class="setting-label">Gece Modu</span>
+                    <div class="toggle-switch" id="nightModeToggle">
+                        <div class="toggle-slider"></div>
+                    </div>
+                </div>
+                <div class="setting-item">
+                    <span class="setting-label">Efektler</span>
+                    <div class="toggle-switch" id="effectsToggle">
+                        <div class="toggle-slider"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-group">
+                <h3 class="settings-title">GÖREV</h3>
+                <div id="pauseMissionText">Görev yok</div>
+            </div>
+
+            <div class="pause-buttons">
+                <button class="pause-action-btn continue" id="continueBtn">DEVAM ET</button>
+                <button class="pause-action-btn" id="quitBtn">LOBİ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Ekranı -->
+    <div id="gameOverScreen">
+        <div class="game-over-content">
+            <h1 class="game-over-title">GAME OVER</h1>
+            <div class="final-score" id="finalScore">Skor: 0</div>
+            <div class="final-score" id="finalMoney">Para: 0 ₺</div>
+            <p class="game-over-message">Bir araca çarptınız! Daha dikkatli sürün ve tekrar deneyin.</p>
+            <button class="restart-btn" id="restartBtn">TEKRAR OYNA</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ==================== AYARLAR ====================
+        // 7 OYUNCU ARABASI
+        const PLAYER_CAR_MODELS = [
+            {
+                name: "Spor Araba 1",
+                modelPath: "./models/car1.glb",
+                speed: 220,
+                defaultColor: '#FF3B30',
+                scale: 1
+            },
+            {
+                name: "Spor Araba 2",
+                modelPath: "./models/bmw.glb",
+                speed: 210,
+                defaultColor: '#007AFF',
+                scale: 77.0
+            },
+            {
+                name: "SUV Araba",
+                modelPath: "./models/car3.glb",
+                speed: 190,
+                defaultColor: '#4CD964',
+                scale: 1.5
+            },
+            {
+                name: "Klasik Araba",
+                modelPath: "./models/car2.glb",
+                speed: 180,
+                defaultColor: '#FF9500',
+                scale: 1.5
+            },
+          
+        ];
+
+        // 6 FARKLI AI ARABASI
+        const AI_CAR_MODELS = [
+            {
+                name: "AI Sedan",
+                modelPath: "./models/car1.glb",
+                colors: ['#888888', '#555555', '#777777'],
+                scale: 1 ,
+                speedRange: [6, 9],
+                laneChangeProbability: 0.008
+            },
+            {
+                name: "AI Hatchback",
+                modelPath: "./models/car2.glb",
+                colors: ['#999999', '#666666', '#444444'],
+                scale: 1 ,
+                speedRange: [5.5, 8.5],
+                laneChangeProbability: 0.01
+            },
+            {
+                name: "AI Minivan",
+                modelPath: "./models/car3.glb",
+                colors: ['#AAAAAA', '#777777', '#555555'],
+                scale: 1.2,
+                speedRange: [5, 8],
+                laneChangeProbability: 0.006
+            },
+            {
+                name: "AI Pickup",
+                modelPath: "./models/bmw.glb",
+                colors: ['#BBBBBB', '#888888', '#666666'],
+                scale: 77.1,
+                speedRange: [4.5, 7.5],
+                laneChangeProbability: 0.01
+            },
+    
+        ];
+
+        // ÇEVRE MODELLERİ
+        const ENVIRONMENT_MODELS = [
+            {
+                name: "Ağaç",
+                modelPath: "./models/tree9.glb",
+                scale: 1.2,
+                frequency: 0.8,
+                roadSideOffset: 40
+            },
+            {
+                name: "Yüksek Bina",
+                modelPath: "./models/building.glb",
+                scale: 11.0,
+                frequency: 0.7,
+                roadSideOffset: 55
+            },
+            {
+                name: "Düşük Bina",
+                modelPath: "./models/building2.glb",
+                scale: 10.0,
+                frequency: 0.8,
+                roadSideOffset: 50
+            },
+            {
+                name: "Lamba Direği",
+                modelPath: "./models/tree11.glb",
+                scale: 1.0,
+                frequency: 0.4,
+                roadSideOffset: 12
+            }
+        ];
+
+        // ==================== OYUN DEĞİŞKENLERİ ====================
+
+        let scene, camera, renderer;
+        let playerCar, roads = [], envSegments = [], groundSegments = [], environmentObjects = [];
+        let laneWidth = 7;
+        let roadWidth = 24;
+        let currentLane = 1;
+        let score = 0;
+        let speed = 0;
+        let gameStarted = false;
+        let cameraMode = 0;
+        let trafficCars = [];
+        let gameOver = false;
+
+        // AI arabalar için sıralama
+        let aiCarsByLane = [[], [], []];
+        let minCarDistance = 30;
+        let maxCarsPerLane = 2;
+
+        // Performans optimizasyonları
+        let lastTime = 0;
+        const fpsLimit = 60;
+        const frameTime = 1000 / fpsLimit;
+        let frameCount = 0;
+        let lastFpsUpdate = 0;
+
+        // Lobi değişkenleri
+        let previewScene, previewCamera, previewRenderer, previewControls;
+        let previewCar = null;
+        let previewAnimationId = null;
+
+        // Araba özelleştirme
+        let currentCarIndex = 0;
+        let carColors = [
+            '#FF3B30', '#4CD964', '#007AFF', '#FF9500',
+            '#FFCC00', '#FF2D55', '#5AC8FA', '#AF52DE',
+            '#FF6B6B', '#4ECDC4', '#FFD166', '#06D6A0'
+        ];
+        let currentColorIndex = 0;
+        let turboLevel = 1;
+        let engineLevel = 1;
+
+        // YENİ DEĞİŞKENLER - GELİŞMİŞ SİSTEMLER
+        let money = 0;
+        let nearMissCooldown = 0;
+        let nearMissHistory = {};
+
+        // Turbo Sistemi
+        let isTurboActive = false;
+        let turboDuration = 3000;
+        let turboTimeLeft = 0;
+        let turboCooldown = 5000;
+        let turboCooldownLeft = 0;
+        let turboBoost = 1.5;
+
+        // Upgrade Sistemi
+        let upgrades = {
+            turboDuration: { level: 1, cost: 100, effect: 500 },
+            turboPower: { level: 1, cost: 150, effect: 0.1 },
+            enginePower: { level: 1, cost: 200, effect: 10 }
+        };
+
+        // Mission Sistemi
+        let currentMission = null;
+        let missionProgress = 0;
+        let missions = [
+            { type: 'nearMiss', target: 5, reward: 50, description: "5 Near Miss yap" },
+            { type: 'turboScore', target: 3000, reward: 100, description: "Turbo ile 3000 skor yap" },
+            { type: 'noCrash', target: 60, reward: 75, description: "60 saniye çarpmadan sür" },
+            { type: 'laneChanges', target: 10, reward: 60, description: "10 kez şerit değiştir" }
+        ];
+
+        // Gece/Gündüz Sistemi
+        let dayTime = 0;
+        let currentSkyColor = new THREE.Color(0x87CEEB);
+        let targetSkyColor = new THREE.Color(0x87CEEB);
+        let lights = [];
+
+        // Kamera Efektleri
+        let cameraShake = { x: 0, y: 0, intensity: 0 };
+        let cameraShakeEnabled = true;
+        let effectsEnabled = true;
+        let nightModeEnabled = false;
+
+        // Araba tanımları
+        const carDefinitions = [];
+
+        // AI araba şablonları
+        let aiCarTemplates = [];
+
+        // Çevre model şablonları
+        let environmentTemplates = [];
+
+        // Model yükleme durumu
+        let modelsToLoad = PLAYER_CAR_MODELS.length + AI_CAR_MODELS.length + ENVIRONMENT_MODELS.length;
+        let modelsLoaded = 0;
+
+        // DOM elementleri
+        const copyrightWarning = document.getElementById('copyrightWarning');
+        const loadingScreen = document.getElementById('loadingScreen');
+        const gameLoadingScreen = document.getElementById('gameLoadingScreen');
+        const gameLoadingSubtitle = document.getElementById('gameLoadingSubtitle');
+        const gameLoadingText = document.getElementById('gameLoadingText');
+        const loadingCar = document.getElementById('loadingCar');
+        const loadingProgress = document.getElementById('loadingProgress');
+        const loadingDetails = document.getElementById('loadingDetails');
+        const lobbyScreen = document.getElementById('lobbyScreen');
+        const gameScreen = document.getElementById('gameScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const pauseScreen = document.getElementById('pauseScreen');
+        const startGameBtn = document.getElementById('startGame');
+        const prevCarBtn = document.getElementById('prevCar');
+        const nextCarBtn = document.getElementById('nextCar');
+        const carName = document.getElementById('carName');
+        const carSpeed = document.getElementById('carSpeed');
+        const carTurbo = document.getElementById('carTurbo');
+        const carEngine = document.getElementById('carEngine');
+        const carIndex = document.getElementById('carIndex');
+        const lobbyMoney = document.getElementById('lobbyMoney');
+        const currentScore = document.getElementById('currentScore');
+        const currentSpeed = document.getElementById('currentSpeed');
+        const currentMoney = document.getElementById('currentMoney');
+        const changeCameraBtn = document.getElementById('changeCamera');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const turboButton = document.getElementById('turboButton');
+        const turboBar = document.getElementById('turboBar');
+        const turboIndicator = document.getElementById('turboIndicator');
+        const nearMissEffect = document.getElementById('nearMissEffect');
+        const missionDisplay = document.getElementById('missionDisplay');
+        const missionText = document.getElementById('missionText');
+        const missionProgressBar = document.getElementById('missionProgressBar');
+        const pauseMissionText = document.getElementById('pauseMissionText');
+        const leftBtn = document.getElementById('leftBtn');
+        const rightBtn = document.getElementById('rightBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const continueBtn = document.getElementById('continueBtn');
+        const quitBtn = document.getElementById('quitBtn');
+        const finalScore = document.getElementById('finalScore');
+        const finalMoney = document.getElementById('finalMoney');
+        const carPreviewCanvas = document.getElementById('carPreviewCanvas');
+
+        // Ayarlar Toggle'ları
+        const cameraShakeToggle = document.getElementById('cameraShakeToggle');
+        const nightModeToggle = document.getElementById('nightModeToggle');
+        const effectsToggle = document.getElementById('effectsToggle');
+
+        // Butonlar
+        const colorBtn = document.getElementById('colorBtn');
+        const turboBtn = document.getElementById('turboBtn');
+        const engineBtn = document.getElementById('engineBtn');
+        const infoBtn = document.getElementById('infoBtn');
+
+        // Upgrade container
+        const upgradesContainer = document.getElementById('upgradesContainer');
+
+        // ==================== OYUN FONKSİYONLARI ====================
+
+        // Gerçek oyun başlatma - DÜZELTİLDİ
+        function startActualGame() {
+            gameScreen.style.display = 'block';
+            gameOver = false;
+            isTurboActive = false;
+            turboTimeLeft = 0;
+            turboCooldownLeft = 0;
+            nearMissCooldown = 0;
+            nearMissHistory = {};
+            cameraShake = { x: 0, y: 0, intensity: 0 };
+            
+            // DÜZELTME: currentLane'i orta şerite sıfırla
+            currentLane = 1;
+
+            // Temizlik
+            trafficCars.forEach(car => scene.remove(car));
+            trafficCars = [];
+            aiCarsByLane = [[], [], []];
+            if (playerCar) scene.remove(playerCar);
+
+            // Trafik araçlarını oluştur
+            createTrafficCars();
+
+            // Oyuncu arabası
+            const carDef = carDefinitions[currentCarIndex];
+            playerCar = carDef.originalModel.clone();
+            playerCar.position.set(0, 0, 0);
+            playerCar.userData.speed = 0;
+            playerCar.userData.lane = currentLane; // currentLane'i kullan
+            playerCar.rotation.y = Math.PI;
+
+            playerCar.traverse((child) => {
+                if (child.isMesh && child.material && child.material.color) {
+                    child.material.color.set(carColors[currentColorIndex]);
+                }
+            });
+
+            const baseSpeed = carDefinitions[currentCarIndex].speed;
+            playerCar.userData.maxSpeed = baseSpeed + (turboLevel * 30) + (engineLevel * 20) + ((upgrades.enginePower.level - 1) * upgrades.enginePower.effect);
+
+            scene.add(playerCar);
+
+            // Oyunu başlat
+            gameStarted = true;
+            score = 0;
+            speed = 0;
+            lastTime = performance.now();
+            frameCount = 0;
+            lastFpsUpdate = 0;
+
+            // Yeni sistemleri başlat
+            startRandomMission();
+            if (nightModeEnabled) {
+                scene.userData.nightLightsAdded = false;
+                lights.forEach(light => scene.remove(light));
+                lights = [];
+            }
+
+            // Oyun döngüsünü başlat
+            animateGame();
+            setupControls();
+
+            cameraMode = 0;
+            camera.position.set(0, 8, 20);
+            camera.fov = 60;
+            camera.updateProjectionMatrix();
+        }
+
+        // Yeniden başlat - DÜZELTİLDİ
+        function restartGame() {
+            gameOverScreen.style.display = 'none';
+            startGame();
+        }
+
+        // Şerit değiştirme fonksiyonları
+        function moveLeft() {
+            if (currentLane > 0) {
+                currentLane--;
+                speed = Math.max(0, speed - 0.5);
+
+                if (currentMission && currentMission.type === 'laneChanges') {
+                    missionProgress++;
+                    updateMissionProgress();
+                }
+            }
+        }
+
+        function moveRight() {
+            if (currentLane < 2) {
+                currentLane++;
+                speed = Math.max(0, speed - 0.5);
+
+                if (currentMission && currentMission.type === 'laneChanges') {
+                    missionProgress++;
+                    updateMissionProgress();
+                }
+            }
+        }
+
+        // ==================== KONTROLLER ====================
+
+        function setupControls() {
+            const keyHandler = (e) => {
+                if (!gameStarted || gameOver) return;
+
+                switch (e.key) {
+                    case 'ArrowLeft':
+                    case 'a':
+                    case 'A':
+                        e.preventDefault();
+                        moveLeft();
+                        break;
+                    case 'ArrowRight':
+                    case 'd':
+                    case 'D':
+                        e.preventDefault();
+                        moveRight();
+                        break;
+                    case 'c':
+                    case 'C':
+                        e.preventDefault();
+                        changeCameraMode();
+                        break;
+                    case ' ':
+                        e.preventDefault();
+                        activateTurbo();
+                        break;
+                    case 'Escape':
+                        e.preventDefault();
+                        togglePause();
+                        break;
+                }
+            };
+
+            document.addEventListener('keydown', keyHandler);
+
+            // Mobil kontroller
+            function handleMobileControl(direction) {
+                if (!gameStarted || gameOver) return;
+                
+                if (direction === 'left') {
+                    moveLeft();
+                } else if (direction === 'right') {
+                    moveRight();
+                }
+            }
+
+            // Sol buton
+            leftBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                handleMobileControl('left');
+                leftBtn.style.background = 'rgba(255, 107, 107, 0.9)';
+            });
+
+            leftBtn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                leftBtn.style.background = 'rgba(0, 0, 0, 0.7)';
+            });
+
+            leftBtn.addEventListener('touchcancel', (e) => {
+                e.preventDefault();
+                leftBtn.style.background = 'rgba(0, 0, 0, 0.7)';
+            });
+
+            // Sağ buton
+            rightBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                handleMobileControl('right');
+                rightBtn.style.background = 'rgba(255, 107, 107, 0.9)';
+            });
+
+            rightBtn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                rightBtn.style.background = 'rgba(0, 0, 0, 0.7)';
+            });
+
+            rightBtn.addEventListener('touchcancel', (e) => {
+                e.preventDefault();
+                rightBtn.style.background = 'rgba(0, 0, 0, 0.7)';
+            });
+
+            // Fare desteği
+            leftBtn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                handleMobileControl('left');
+                leftBtn.style.background = 'rgba(255, 107, 107, 0.9)';
+            });
+
+            leftBtn.addEventListener('mouseup', (e) => {
+                e.preventDefault();
+                leftBtn.style.background = 'rgba(0, 0, 0, 0.7)';
+            });
+
+            leftBtn.addEventListener('mouseleave', (e) => {
+                e.preventDefault();
+                leftBtn.style.background = 'rgba(0, 0, 0, 0.7)';
+            });
+
+            rightBtn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                handleMobileControl('right');
+                rightBtn.style.background = 'rgba(255, 107, 107, 0.9)';
+            });
+
+            rightBtn.addEventListener('mouseup', (e) => {
+                e.preventDefault();
+                rightBtn.style.background = 'rgba(0, 0, 0, 0.7)';
+            });
+
+            rightBtn.addEventListener('mouseleave', (e) => {
+                e.preventDefault();
+                rightBtn.style.background = 'rgba(0, 0, 0, 0.7)';
+            });
+
+            turboButton.addEventListener('click', activateTurbo);
+            changeCameraBtn.addEventListener('click', changeCameraMode);
+            pauseBtn.addEventListener('click', togglePause);
+
+            // Pause menüsü butonları
+            continueBtn.addEventListener('click', togglePause);
+            quitBtn.addEventListener('click', () => {
+                togglePause();
+                gameOverScreen.style.display = 'none';
+                gameScreen.style.display = 'none';
+                lobbyScreen.style.display = 'flex';
+                showCarPreview();
+            });
+
+            // Ayarlar toggle'ları
+            cameraShakeToggle.addEventListener('click', () => {
+                cameraShakeEnabled = !cameraShakeEnabled;
+                cameraShakeToggle.classList.toggle('active', cameraShakeEnabled);
+                saveSettings();
+            });
+
+            nightModeToggle.addEventListener('click', () => {
+                nightModeEnabled = !nightModeEnabled;
+                nightModeToggle.classList.toggle('active', nightModeEnabled);
+                saveSettings();
+            });
+
+            effectsToggle.addEventListener('click', () => {
+                effectsEnabled = !effectsEnabled;
+                effectsToggle.classList.toggle('active', effectsEnabled);
+                saveSettings();
+            });
+
+            window.gameKeyHandler = keyHandler;
+        }
+
+        // ==================== DİĞER FONKSİYONLAR ====================
+
+        function changeCameraMode() {
+            cameraMode = (cameraMode + 1) % 3;
+            changeCameraBtn.innerHTML = cameraMode === 0 ? '📷' : cameraMode === 1 ? '⬆️' : '↗️';
+        }
+
+        function togglePause() {
+            const isPaused = pauseScreen.style.display === 'flex';
+            if (isPaused) {
+                pauseScreen.style.display = 'none';
+                gameStarted = true;
+                lastTime = performance.now();
+                animateGame();
+            } else {
+                pauseScreen.style.display = 'flex';
+                gameStarted = false;
+            }
+        }
+
+        // Pencere boyutu
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            updatePreviewSize();
+        }
+
+        // Mobil kontroller
+        function toggleMobileControls() {
+            const mobileControls = document.querySelector('.mobile-controls');
+            mobileControls.style.display = window.innerWidth <= 768 ? 'flex' : 'none';
+        }
+
+        // ==================== MEVCUT FONKSİYONLAR (KISALTILDI) ====================
+
+        // Loading sistemi
+        function updateLoading(progress, text) {
+            const trackWidth = document.querySelector('.loading-car-track').offsetWidth;
+            const carWidth = 60;
+            const maxDistance = trackWidth - carWidth - 40;
+            const distance = (progress / 100) * maxDistance;
+
+            loadingCar.style.left = `${distance + 20}px`;
+            loadingProgress.textContent = `%${Math.round(progress)}`;
+            loadingDetails.textContent = text;
+        }
+
+        // Oyun başlatma loading'i
+        function showGameLoading(text, subtitle = "") {
+            if (subtitle) gameLoadingSubtitle.textContent = subtitle;
+            if (text) gameLoadingText.textContent = text;
+        }
+
+        // Basit araba modeli
+        function createSimpleCar(color, isPlayer = true) {
+            const carGroup = new THREE.Group();
+            const bodyGeometry = new THREE.BoxGeometry(isPlayer ? 2 : 1.8, 0.8, 4);
+            const bodyMaterial = new THREE.MeshLambertMaterial({ color: color });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            carGroup.add(body);
+            return carGroup;
+        }
+
+        // Oyun başlatma
+        async function initGame() {
+            updateLoading(5, "Three.js başlatılıyor...");
+            loadMoney();
+            initializeSettings();
+            initializeUpgrades();
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.Fog(0x87CEEB, 100, 400);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 8, 20);
+
+            renderer = new THREE.WebGLRenderer({
+                antialias: true,
+                alpha: true,
+                powerPreference: "high-performance"
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.body.appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.6);
+            directionalLight.position.set(30, 50, 20);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 1024;
+            directionalLight.shadow.mapSize.height = 1024;
+            scene.add(directionalLight);
+
+            // Modelleri yükle
+            loadGLBModels().then(() => {
+                updateLoading(95, "Oyun dünyası oluşturuluyor...");
+                createWorld();
+                updateLoading(100, "Oyun hazır!");
+
+                setTimeout(() => {
+                    loadingScreen.style.opacity = '0';
+                    loadingScreen.style.pointerEvents = 'none';
+                    setTimeout(() => {
+                        loadingScreen.style.display = 'none';
+                        showLobby();
+                    }, 800);
+                }, 500);
+            });
+        }
+
+        // Oyun dünyası
+        function createWorld() {
+            createGroundSegments();
+            createRoadSegments();
+            createEnvironmentSegments();
+        }
+
+        // Zemin segmentleri
+        function createGroundSegments() {
+            const segmentLength = 150;
+            const segmentCount = 2;
+            const groundWidth = 200;
+
+            for (let i = 0; i < segmentCount; i++) {
+                const groundSegment = new THREE.Group();
+                const groundGeometry = new THREE.PlaneGeometry(groundWidth, segmentLength);
+                const groundMaterial = new THREE.MeshLambertMaterial({
+                    color: 0x2E8B57,
+                    side: THREE.DoubleSide
+                });
+                const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+                ground.rotation.x = -Math.PI / 2;
+                ground.position.y = -0.2;
+                ground.receiveShadow = true;
+                ground.frustumCulled = true;
+                groundSegment.add(ground);
+                groundSegment.position.z = i * segmentLength - segmentLength;
+                groundSegments.push(groundSegment);
+                scene.add(groundSegment);
+            }
+        }
+
+        // Yol segmentleri
+        function createRoadSegments() {
+            const segmentLength = 150;
+            const segmentCount = 2;
+
+            for (let i = 0; i < segmentCount; i++) {
+                const roadSegment = createRoadSegment(segmentLength);
+                roadSegment.position.z = i * segmentLength - segmentLength;
+                roads.push(roadSegment);
+                scene.add(roadSegment);
+            }
+        }
+
+        function createRoadSegment(length) {
+            const roadGroup = new THREE.Group();
+            const roadGeometry = new THREE.PlaneGeometry(roadWidth, length);
+            const roadMaterial = new THREE.MeshLambertMaterial({
+                color: 0x333333,
+                side: THREE.DoubleSide
+            });
+            const road = new THREE.Mesh(roadGeometry, roadMaterial);
+            road.rotation.x = -Math.PI / 2;
+            road.position.y = 0.01;
+            road.receiveShadow = true;
+            road.frustumCulled = true;
+            roadGroup.add(road);
+
+            // Orta çizgi
+            for (let z = -length / 2 + 5; z < length / 2; z += 15) {
+                const lineGeometry = new THREE.PlaneGeometry(0.3, 6);
+                const lineMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const line = new THREE.Mesh(lineGeometry, lineMaterial);
+                line.position.set(0, 0.02, z);
+                line.rotation.x = -Math.PI / 2;
+                line.frustumCulled = true;
+                roadGroup.add(line);
+            }
+
+            // Şerit çizgileri
+            const laneWidth = roadWidth / 3;
+            for (let lane = -1; lane <= 1; lane++) {
+                const laneX = lane * laneWidth;
+                for (let z = -length / 2 + 3; z < length / 2; z += 12) {
+                    const dashedLineGeometry = new THREE.PlaneGeometry(0.15, 3);
+                    const dashedLineMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                    const dashedLine = new THREE.Mesh(dashedLineGeometry, dashedLineMaterial);
+                    dashedLine.position.set(laneX, 0.02, z);
+                    dashedLine.rotation.x = -Math.PI / 2;
+                    dashedLine.frustumCulled = true;
+                    roadGroup.add(dashedLine);
+                }
+            }
+
+            return roadGroup;
+        }
+
+        // Çevre segmentleri
+        function createEnvironmentSegments() {
+            const segmentLength = 150;
+            const segmentCount = 2;
+
+            for (let i = 0; i < segmentCount; i++) {
+                const envSegment = createEnvironmentSegment(segmentLength);
+                envSegment.position.z = i * segmentLength - segmentLength;
+                envSegments.push(envSegment);
+                scene.add(envSegment);
+            }
+        }
+
+        function createEnvironmentSegment(length) {
+            const envGroup = new THREE.Group();
+
+            if (environmentTemplates.length > 0) {
+                for (let side = -1; side <= 1; side += 2) {
+                    for (let z = -length / 2 + 20; z < length / 2 - 20; z += 15) {
+                        if (Math.random() < 0.7) {
+                            let selectedTemplate = null;
+                            const rand = Math.random();
+                            for (const t of environmentTemplates) {
+                                if (rand < t.frequency) {
+                                    selectedTemplate = t;
+                                    break;
+                                }
+                            }
+
+                            if (selectedTemplate) {
+                                const model = selectedTemplate.model.clone();
+                                model.scale.setScalar(selectedTemplate.scale * (0.8 + Math.random() * 0.4));
+                                const offsetX = side * (roadWidth / 2 + selectedTemplate.roadSideOffset + Math.random() * 15);
+                                const offsetZ = z + (Math.random() - 0.5) * 6;
+                                model.position.set(offsetX, 0, offsetZ);
+                                model.rotation.y = Math.random() * Math.PI * 2;
+                                model.traverse((child) => {
+                                    if (child.isMesh) {
+                                        child.frustumCulled = true;
+                                    }
+                                });
+                                envGroup.add(model);
+                                environmentObjects.push(model);
+                            }
+                        }
+                    }
+                }
+            }
+
+            return envGroup;
+        }
+
+        // Önizleme sahnesi
+        function initPreviewScene() {
+            previewScene = new THREE.Scene();
+            previewScene.background = new THREE.Color(0x1a1a2e);
+            previewCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+            previewCamera.position.set(0, 1.5, 4);
+            previewRenderer = new THREE.WebGLRenderer({
+                canvas: carPreviewCanvas,
+                antialias: true,
+                alpha: true,
+                powerPreference: "high-performance"
+            });
+            updatePreviewSize();
+            previewRenderer.shadowMap.enabled = true;
+            previewControls = new OrbitControls(previewCamera, previewRenderer.domElement);
+            previewControls.enableDamping = true;
+            previewControls.dampingFactor = 0.05;
+            previewControls.minDistance = 1.5;
+            previewControls.maxDistance = 6;
+            previewControls.maxPolarAngle = Math.PI / 2;
+            previewControls.enableZoom = true;
+            previewControls.enablePan = false;
+            previewControls.target.set(0, 0.5, 0);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            previewScene.add(ambientLight);
+            const directionalLight1 = new THREE.DirectionalLight(0xffffff, 0.6);
+            directionalLight1.position.set(5, 8, 5);
+            directionalLight1.castShadow = true;
+            previewScene.add(directionalLight1);
+            const directionalLight2 = new THREE.DirectionalLight(0xffffff, 0.4);
+            directionalLight2.position.set(-5, 5, -5);
+            previewScene.add(directionalLight2);
+
+            const floorGeometry = new THREE.CircleGeometry(5, 32);
+            const floorMaterial = new THREE.MeshLambertMaterial({
+                color: 0x333333,
+                side: THREE.DoubleSide
+            });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -0.5;
+            floor.receiveShadow = true;
+            previewScene.add(floor);
+        }
+
+        function updatePreviewSize() {
+            if (!previewRenderer || !carPreviewCanvas) return;
+            const container = carPreviewCanvas.parentElement;
+            const size = Math.min(container.clientWidth, container.clientHeight);
+            const minSize = 200;
+            const finalSize = Math.max(size, minSize);
+            previewRenderer.setSize(finalSize, finalSize);
+            previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+            if (previewCamera) {
+                previewCamera.aspect = 1;
+                previewCamera.updateProjectionMatrix();
+            }
+            if (previewScene && previewCamera) {
+                previewRenderer.render(previewScene, previewCamera);
+            }
+        }
+
+        // Araba önizlemesi
+        function showCarPreview() {
+            if (previewCar) {
+                previewScene.remove(previewCar);
+                if (previewAnimationId) cancelAnimationFrame(previewAnimationId);
+            }
+
+            const carDef = carDefinitions[currentCarIndex];
+            previewCar = carDef.originalModel.clone();
+            previewCar.position.set(0, 0, 0);
+            previewCar.rotation.y = Math.PI / 6;
+
+            const box = new THREE.Box3().setFromObject(previewCar);
+            const size = box.getSize(new THREE.Vector3());
+            const maxSize = Math.max(size.x, size.y, size.z);
+            if (maxSize > 5) previewCar.scale.setScalar(5 / maxSize);
+
+            previewScene.add(previewCar);
+            animatePreview();
+        }
+
+        function animatePreview() {
+            if (lobbyScreen.style.display === 'flex' && previewCar) {
+                previewAnimationId = requestAnimationFrame(animatePreview);
+                if (previewCar) previewCar.rotation.y += 0.005;
+                if (previewControls) previewControls.update();
+                if (previewRenderer && previewScene && previewCamera) {
+                    previewRenderer.render(previewScene, previewCamera);
+                }
+            }
+        }
+
+        // Trafik araçları
+        function createTrafficCars() {
+            trafficCars = [];
+            aiCarsByLane = [[], [], []];
+
+            for (let lane = 0; lane < 3; lane++) {
+                const carCount = 1 + Math.floor(Math.random() * 2);
+                for (let i = 0; i < carCount; i++) {
+                    const safeZ = -60 - (i * minCarDistance) - (lane * 15);
+                    spawnTrafficCarInLane(lane, safeZ);
+                }
+            }
+        }
+
+        function spawnTrafficCarInLane(lane, zPosition) {
+            const laneCars = aiCarsByLane[lane];
+            if (laneCars.length >= maxCarsPerLane) return;
+
+            for (let car of laneCars) {
+                if (Math.abs(zPosition - car.position.z) < minCarDistance) {
+                    zPosition = car.position.z - minCarDistance;
+                }
+            }
+
+            let trafficCar;
+            if (aiCarTemplates.length > 0) {
+                const templateIndex = Math.floor(Math.random() * aiCarTemplates.length);
+                const aiTemplate = aiCarTemplates[templateIndex];
+                trafficCar = aiTemplate.model.clone();
+                const color = aiTemplate.colors[Math.floor(Math.random() * aiTemplate.colors.length)];
+                trafficCar.traverse((child) => {
+                    if (child.isMesh && child.material && child.material.color) {
+                        child.material.color.set(color);
+                    }
+                });
+                trafficCar.scale.setScalar(aiTemplate.scale);
+                trafficCar.userData.templateName = aiTemplate.name;
+            } else {
+                trafficCar = createSimpleCar('#666666', false);
+            }
+
+            setupTrafficCar(trafficCar, lane, zPosition);
+            trafficCars.push(trafficCar);
+            aiCarsByLane[lane].push(trafficCar);
+            scene.add(trafficCar);
+        }
+
+        function setupTrafficCar(car, lane, zPosition) {
+            const lanePositions = [-laneWidth, 0, laneWidth];
+            car.position.z = zPosition;
+            car.position.x = lanePositions[lane];
+            car.position.y = 0;
+
+            let speedRange = [6, 9];
+            if (aiCarTemplates.length > 0 && aiCarTemplates[lane % aiCarTemplates.length]) {
+                speedRange = aiCarTemplates[lane % aiCarTemplates.length].speedRange;
+            }
+
+            car.userData.speed = speedRange[0] + Math.random() * (speedRange[1] - speedRange[0]);
+            car.userData.lane = lane;
+            car.userData.id = Math.random().toString(36).substr(2, 9);
+            car.userData.targetX = lanePositions[lane];
+
+            car.traverse((child) => {
+                if (child.isMesh) child.frustumCulled = true;
+            });
+        }
+
+        // Araba bilgilerini güncelle
+        function updateCarDisplay() {
+            const car = carDefinitions[currentCarIndex];
+            carName.textContent = car.name;
+            const speedValue = car.speed + (turboLevel * 30) + (engineLevel * 20) + ((upgrades.enginePower.level - 1) * upgrades.enginePower.effect);
+            carSpeed.textContent = speedValue;
+            carTurbo.textContent = `Seviye ${turboLevel}`;
+            carEngine.textContent = `Seviye ${engineLevel}`;
+            carIndex.textContent = `${currentCarIndex + 1} / ${carDefinitions.length}`;
+            colorBtn.innerHTML = `<span>🎨</span> Renk: ${carColors[currentColorIndex].substr(1)}`;
+            turboBtn.innerHTML = `<span>🔥</span> Turbo: ${turboLevel}`;
+            engineBtn.innerHTML = `<span>🛠️</span> Motor: ${engineLevel}`;
+            updateMoneyDisplay();
+        }
+
+        // Oyun başlatma
+        function startGame() {
+            lobbyScreen.style.display = 'none';
+            gameLoadingScreen.style.display = 'flex';
+
+            if (previewAnimationId) {
+                cancelAnimationFrame(previewAnimationId);
+                previewAnimationId = null;
+            }
+
+            let loadingStep = 0;
+            const loadingSteps = [
+                { text: "Yarış pisti hazırlanıyor...", subtitle: "⏳ Pist temizleniyor" },
+                { text: "Trafik araçları yükleniyor...", subtitle: "🚗 AI araçlar hazırlanıyor" },
+                { text: "Oyuncu aracı konumlandırılıyor...", subtitle: "🏎️ Senin araban hazırlanıyor" },
+                { text: "Son hazırlıklar yapılıyor...", subtitle: "⚡ Motorlar ısınıyor" },
+                { text: "Yarış başlıyor!", subtitle: "🚦 START!" }
+            ];
+
+            const loadingInterval = setInterval(() => {
+                if (loadingStep < loadingSteps.length) {
+                    showGameLoading(loadingSteps[loadingStep].text, loadingSteps[loadingStep].subtitle);
+                    loadingStep++;
+                } else {
+                    clearInterval(loadingInterval);
+                    setTimeout(() => {
+                        gameLoadingScreen.style.display = 'none';
+                        startActualGame();
+                    }, 800);
+                }
+            }, 600);
+        }
+
+        // UI güncelleme
+        function updateUI() {
+            currentScore.textContent = score;
+            currentSpeed.textContent = Math.round(speed);
+            updateMoneyDisplay();
+        }
+
+        // Oyun döngüsü
+        let deltaTime = 0;
+
+        function animateGame(currentTime = 0) {
+            if (!gameStarted || gameOver) return;
+
+            requestAnimationFrame(animateGame);
+            deltaTime = currentTime - lastTime;
+            if (deltaTime < frameTime) return;
+
+            lastTime = currentTime - (deltaTime % frameTime);
+            frameCount++;
+
+            // Hız kontrolü - Turbo etkisi
+            const speedMultiplier = isTurboActive ? turboBoost : 1;
+            if (speed < playerCar.userData.maxSpeed * speedMultiplier) {
+                speed += 0.4;
+            }
+
+            // Skor güncelleme
+            score += Math.floor(speed / 3);
+
+            // Yeni sistemleri güncelle
+            updateTurbo(deltaTime);
+            updateAILaneChanging();
+            checkNearMiss();
+            updateCameraEffects();
+            updateDayNightCycle();
+
+            const moveSpeed = speed * 0.025;
+            const segmentLength = 150;
+
+            // Segmentleri hareket ettir
+            [roads, groundSegments, envSegments].forEach(segments => {
+                segments.forEach(segment => {
+                    segment.position.z += moveSpeed;
+                    if (segment.position.z > segmentLength * 0.5) {
+                        segment.position.z -= segmentLength * segments.length;
+                    }
+                });
+            });
+
+            // Çevre nesnelerini hareket ettir
+            environmentObjects.forEach(obj => {
+                obj.position.z += moveSpeed;
+                if (obj.position.z > 100) {
+                    obj.position.z -= 300;
+                }
+            });
+
+            // Trafik araçlarını güncelle
+            for (let i = trafficCars.length - 1; i >= 0; i--) {
+                const car = trafficCars[i];
+                car.position.z += car.userData.speed * 0.03;
+
+                // Şerit pozisyonu
+                if (car.userData.targetLane !== undefined) {
+                    const targetX = (car.userData.targetLane - 1) * laneWidth;
+                    car.position.x += (targetX - car.position.x) * 0.03;
+                } else {
+                    car.position.x = (car.userData.lane - 1) * laneWidth;
+                }
+
+                car.rotation.y = Math.PI;
+
+                // Araba çok ilerideyse yeniden konumlandır
+                if (car.position.z > 80) {
+                    const lane = car.userData.lane;
+                    const laneCars = aiCarsByLane[lane];
+                    let lastZ = -150;
+                    if (laneCars.length > 0) {
+                        lastZ = Math.min(...laneCars.filter(c => c !== car).map(c => c.position.z));
+                    }
+                    const newZ = lastZ - minCarDistance - Math.random() * 20;
+                    car.position.z = newZ;
+
+                    let speedRange = [6, 9];
+                    if (aiCarTemplates.length > 0) {
+                        const templateIndex = Math.floor(Math.random() * aiCarTemplates.length);
+                        speedRange = aiCarTemplates[templateIndex].speedRange;
+                    }
+                    car.userData.speed = speedRange[0] + Math.random() * (speedRange[1] - speedRange[0]);
+                }
+
+                // Çarpışma kontrolü
+                if (Math.abs(playerCar.position.x - car.position.x) < 2.2 &&
+                    Math.abs(playerCar.position.z - car.position.z) < 6) {
+                    const playerBox = new THREE.Box3().setFromObject(playerCar);
+                    const trafficBox = new THREE.Box3().setFromObject(car);
+                    if (playerBox.intersectsBox(trafficBox)) {
+                        gameOver = true;
+                        showGameOver();
+                        return;
+                    }
+                }
+            }
+
+            // Yeni AI arabaları ekle
+            if (frameCount % 60 === 0 && trafficCars.length < 6) {
+                const emptyLanes = [0, 1, 2].filter(lane => aiCarsByLane[lane].length < maxCarsPerLane);
+                if (emptyLanes.length > 0) {
+                    const randomLane = emptyLanes[Math.floor(Math.random() * emptyLanes.length)];
+                    const lastZ = aiCarsByLane[randomLane].length > 0
+                        ? Math.min(...aiCarsByLane[randomLane].map(c => c.position.z))
+                        : -100;
+                    spawnTrafficCarInLane(randomLane, lastZ - minCarDistance - Math.random() * 25);
+                }
+            }
+
+            // Oyuncu arabası pozisyonu
+            const lanePositions = [-laneWidth, 0, laneWidth];
+            const targetX = lanePositions[currentLane];
+            playerCar.position.x += (targetX - playerCar.position.x) * 0.3;
+
+            // Yol sınırı kontrolü
+            if (Math.abs(playerCar.position.x) > roadWidth / 2 - 3) {
+                gameOver = true;
+                showGameOver();
+                return;
+            }
+
+            // Kamera pozisyonu
+            const playerPos = playerCar.position;
+            let cameraX = playerPos.x * 0.5;
+            let cameraY = 6 + speed * 0.005;
+            let cameraZ = playerPos.z + 18;
+
+            if (cameraShakeEnabled && (cameraShake.x !== 0 || cameraShake.y !== 0)) {
+                cameraX += cameraShake.x;
+                cameraY += cameraShake.y;
+            }
+
+            switch (cameraMode) {
+                case 0:
+                    camera.position.set(cameraX, cameraY, cameraZ);
+                    camera.lookAt(playerPos.x, playerPos.y + 1.5, playerPos.z - 12);
+                    break;
+                case 1:
+                    camera.position.set(playerPos.x, 30, playerPos.z - 12);
+                    camera.lookAt(playerPos.x, 2, playerPos.z - 25);
+                    break;
+                case 2:
+                    camera.position.set(playerPos.x + 15, 6, playerPos.z + 5);
+                    camera.lookAt(playerPos.x, playerPos.y + 2, playerPos.z);
+                    break;
+            }
+
+            // Render
+            renderer.render(scene, camera);
+            updateUI();
+        }
+
+        // Game Over
+        function showGameOver() {
+            gameStarted = false;
+            finalScore.textContent = `Skor: ${score}`;
+            finalMoney.textContent = `Para: ${money} ₺`;
+            saveMoney();
+            gameOverScreen.style.display = 'flex';
+        }
+
+        // Model yükleme
+        async function loadGLBModels() {
+            const loader = new GLTFLoader();
+            updateLoading(10, "Önizleme arabası yükleniyor...");
+
+            try {
+                const previewCarData = PLAYER_CAR_MODELS[0];
+                const gltf = await new Promise((resolve, reject) => {
+                    loader.load(previewCarData.modelPath, resolve, null, reject);
+                });
+
+                const model = gltf.scene;
+                model.scale.setScalar(previewCarData.scale);
+                model.position.y = 0;
+                model.traverse((child) => {
+                    if (child.isMesh) {
+                        child.castShadow = true;
+                        child.receiveShadow = true;
+                    }
+                });
+
+                carDefinitions.push({
+                    name: previewCarData.name,
+                    speed: previewCarData.speed,
+                    model: model,
+                    color: previewCarData.defaultColor,
+                    originalModel: model.clone(),
+                    scale: previewCarData.scale
+                });
+
+                modelsLoaded++;
+                setTimeout(() => {
+                    initPreviewScene();
+                    showCarPreview();
+                }, 100);
+
+            } catch (error) {
+                console.warn("Önizleme arabası yüklenemedi:", error);
+            }
+
+            // Kalan arabaları yükle
+            for (let i = 1; i < PLAYER_CAR_MODELS.length; i++) {
+                const carData = PLAYER_CAR_MODELS[i];
+                try {
+                    const gltf = await new Promise((resolve, reject) => {
+                        loader.load(carData.modelPath, resolve, null, reject);
+                    });
+                    const model = gltf.scene;
+                    model.scale.setScalar(carData.scale);
+                    model.position.y = 0;
+                    model.traverse((child) => {
+                        if (child.isMesh) {
+                            child.castShadow = true;
+                            child.receiveShadow = true;
+                        }
+                    });
+                    carDefinitions.push({
+                        name: carData.name,
+                        speed: carData.speed,
+                        model: model,
+                        color: carData.defaultColor,
+                        originalModel: model.clone(),
+                        scale: carData.scale
+                    });
+                } catch (error) {
+                    console.warn(`${carData.name} yüklenemedi:`, error);
+                    const simpleCar = createSimpleCar(carData.defaultColor, true);
+                    carDefinitions.push({
+                        name: carData.name,
+                        speed: carData.speed,
+                        model: simpleCar,
+                        color: carData.defaultColor,
+                        originalModel: simpleCar.clone(),
+                        scale: carData.scale
+                    });
+                }
+                modelsLoaded++;
+            }
+
+            // AI arabaları
+            for (let i = 0; i < AI_CAR_MODELS.length; i++) {
+                const aiData = AI_CAR_MODELS[i];
+                try {
+                    const gltf = await new Promise((resolve, reject) => {
+                        loader.load(aiData.modelPath, resolve, null, reject);
+                    });
+                    const model = gltf.scene;
+                    model.scale.setScalar(aiData.scale);
+                    model.position.y = 0;
+                    model.traverse((child) => {
+                        if (child.isMesh) {
+                            child.castShadow = true;
+                            child.receiveShadow = true;
+                        }
+                    });
+                    aiCarTemplates.push({
+                        model: model,
+                        colors: aiData.colors,
+                        scale: aiData.scale,
+                        name: aiData.name,
+                        speedRange: aiData.speedRange,
+                        laneChangeProbability: aiData.laneChangeProbability
+                    });
+                } catch (error) {
+                    console.warn(`AI araba ${i + 1} yüklenemedi:`, error);
+                    const simpleAICar = createSimpleCar(aiData.colors[0], false);
+                    aiCarTemplates.push({
+                        model: simpleAICar,
+                        colors: aiData.colors,
+                        scale: aiData.scale,
+                        name: aiData.name,
+                        speedRange: aiData.speedRange,
+                        laneChangeProbability: aiData.laneChangeProbability
+                    });
+                }
+                modelsLoaded++;
+            }
+
+            // Çevre modelleri
+            for (let i = 0; i < ENVIRONMENT_MODELS.length; i++) {
+                const envData = ENVIRONMENT_MODELS[i];
+                try {
+                    const gltf = await new Promise((resolve, reject) => {
+                        loader.load(envData.modelPath, resolve, null, reject);
+                    });
+                    const model = gltf.scene;
+                    model.scale.setScalar(envData.scale);
+                    model.traverse((child) => {
+                        if (child.isMesh) {
+                            child.castShadow = true;
+                            child.receiveShadow = true;
+                        }
+                    });
+                    environmentTemplates.push({
+                        model: model,
+                        name: envData.name,
+                        scale: envData.scale,
+                        frequency: envData.frequency,
+                        roadSideOffset: envData.roadSideOffset
+                    });
+                } catch (error) {
+                    console.warn(`${envData.name} yüklenemedi:`, error);
+                }
+                modelsLoaded++;
+            }
+        }
+
+        // Olay dinleyicileri
+        function setupEventListeners() {
+            setTimeout(() => {
+                copyrightWarning.style.display = 'none';
+                loadingScreen.style.display = 'flex';
+                initGame();
+            }, 3000);
+
+            startGameBtn.addEventListener('click', startGame);
+            restartBtn.addEventListener('click', restartGame);
+
+            const changeCar = (direction) => {
+                currentCarIndex = (currentCarIndex + direction + carDefinitions.length) % carDefinitions.length;
+                showCarPreview();
+                updateCarDisplay();
+            };
+
+            prevCarBtn.addEventListener('click', () => changeCar(-1));
+            nextCarBtn.addEventListener('click', () => changeCar(1));
+
+            colorBtn.addEventListener('click', () => {
+                currentColorIndex = (currentColorIndex + 1) % carColors.length;
+                colorBtn.innerHTML = `<span>🎨</span> Renk: ${carColors[currentColorIndex].substr(1)}`;
+            });
+
+            turboBtn.addEventListener('click', () => {
+                turboLevel = (turboLevel % 5) + 1;
+                turboBtn.innerHTML = `<span>🔥</span> Turbo: ${turboLevel}`;
+                updateCarDisplay();
+            });
+
+            engineBtn.addEventListener('click', () => {
+                engineLevel = (engineLevel % 5) + 1;
+                engineBtn.innerHTML = `<span>🛠️</span> Motor: ${engineLevel}`;
+                updateCarDisplay();
+            });
+
+            infoBtn.addEventListener('click', () => {
+                const carDef = carDefinitions[currentCarIndex];
+                alert(`${carDef.name}\n\nMaksimum Hız: ${carDef.speed} km/h\nTurbo Seviyesi: ${turboLevel}\nMotor Seviyesi: ${engineLevel}\n\nToplam Hız: ${carDef.speed + (turboLevel * 30) + (engineLevel * 20)} km/h`);
+            });
+
+            window.addEventListener('resize', () => {
+                onWindowResize();
+                toggleMobileControls();
+            });
+
+            window.addEventListener('beforeunload', () => {
+                if (window.gameKeyHandler) {
+                    document.removeEventListener('keydown', window.gameKeyHandler);
+                }
+            });
+
+            toggleMobileControls();
+        }
+
+        // Lobi'yi göster
+        function showLobby() {
+            lobbyScreen.style.display = 'flex';
+            showCarPreview();
+            updateCarDisplay();
+            setTimeout(() => {
+                updatePreviewSize();
+            }, 100);
+        }
+
+        // ==================== EKSİK FONKSİYONLAR ====================
+
+        // AI şerit değiştirme
+        function updateAILaneChanging() {
+            const now = performance.now();
+            
+            trafficCars.forEach(car => {
+                if (car.userData.lastLaneChange && (now - car.userData.lastLaneChange) < 5000) {
+                    return;
+                }
+
+                const template = aiCarTemplates.find(t => t.name === car.userData.templateName) || aiCarTemplates[0];
+                const laneChangeProb = template.laneChangeProbability || 0.008;
+                
+                if (Math.random() < laneChangeProb * (deltaTime / 1000) * 60) {
+                    const canChange = attemptLaneChange(car);
+                    if (canChange) {
+                        car.userData.lastLaneChange = now;
+                    }
+                }
+
+                if (car.userData.targetLane !== undefined) {
+                    const targetX = (car.userData.targetLane - 1) * laneWidth;
+                    car.position.x += (targetX - car.position.x) * 0.03;
+
+                    if (Math.abs(car.position.x - targetX) < 0.1) {
+                        car.userData.lane = car.userData.targetLane;
+                        delete car.userData.targetLane;
+                    }
+                }
+            });
+        }
+
+        function attemptLaneChange(car) {
+            const currentLane = car.userData.lane;
+            const possibleLanes = [];
+
+            if (currentLane > 0 && checkCollisionInLane(car, currentLane - 1)) {
+                possibleLanes.push(currentLane - 1);
+            }
+            
+            if (currentLane < 2 && checkCollisionInLane(car, currentLane + 1)) {
+                possibleLanes.push(currentLane + 1);
+            }
+
+            if (possibleLanes.length > 0) {
+                const newLane = possibleLanes[Math.floor(Math.random() * possibleLanes.length)];
+                car.userData.targetLane = newLane;
+                return true;
+            }
+            
+            return false;
+        }
+
+        function checkCollisionInLane(car, lane) {
+            const laneCars = aiCarsByLane[lane];
+            return !laneCars.some(otherCar => {
+                if (otherCar === car) return false;
+                const distanceZ = Math.abs(otherCar.position.z - car.position.z);
+                return distanceZ < 25;
+            });
+        }
+
+        // Near miss sistemi
+        function checkNearMiss() {
+            if (nearMissCooldown > 0) {
+                nearMissCooldown -= deltaTime;
+                return;
+            }
+
+            trafficCars.forEach(car => {
+                const distanceX = Math.abs(playerCar.position.x - car.position.x);
+                const distanceZ = Math.abs(playerCar.position.z - car.position.z);
+
+                if (distanceZ < 8 && distanceX < 1.8 && distanceX > 0.6) {
+                    const carId = car.userData.id;
+                    if (!nearMissHistory[carId] || (Date.now() - nearMissHistory[carId] > 1000)) {
+                        triggerNearMiss();
+                        nearMissHistory[carId] = Date.now();
+                        nearMissCooldown = 500;
+
+                        if (currentMission && currentMission.type === 'nearMiss') {
+                            missionProgress++;
+                            updateMissionProgress();
+                        }
+                    }
+                }
+            });
+        }
+
+        function triggerNearMiss() {
+            const bonus = 50 + Math.floor(speed / 2);
+            score += bonus;
+            money += 10;
+
+            if (effectsEnabled) {
+                nearMissEffect.style.opacity = '0.7';
+                setTimeout(() => {
+                    nearMissEffect.style.opacity = '0';
+                }, 200);
+
+                if (cameraShakeEnabled) {
+                    cameraShake.intensity = 0.3;
+                }
+
+                const popup = document.createElement('div');
+                popup.className = 'bonus-popup';
+                popup.textContent = `+${bonus} NEAR MISS!`;
+                document.body.appendChild(popup);
+                setTimeout(() => popup.remove(), 2000);
+            }
+
+            updateUI();
+        }
+
+        // Turbo sistemi
+        function activateTurbo() {
+            if (isTurboActive || turboCooldownLeft > 0) return;
+
+            isTurboActive = true;
+            turboTimeLeft = turboDuration + (upgrades.turboDuration.level - 1) * upgrades.turboDuration.effect;
+            turboBoost = 1.5 + (upgrades.turboPower.level - 1) * upgrades.turboPower.effect;
+
+            turboIndicator.style.opacity = '1';
+            turboButton.classList.add('active');
+
+            if (currentMission && currentMission.type === 'turboScore') {
+                missionProgress = score;
+            }
+        }
+
+        function updateTurbo(deltaTime) {
+            if (isTurboActive) {
+                turboTimeLeft -= deltaTime;
+
+                if (turboTimeLeft <= 0) {
+                    isTurboActive = false;
+                    turboCooldownLeft = turboCooldown;
+                    turboIndicator.style.opacity = '0';
+                    turboButton.classList.remove('active');
+
+                    speed *= 0.7;
+                    money += 5;
+                    updateUI();
+                }
+            } else if (turboCooldownLeft > 0) {
+                turboCooldownLeft -= deltaTime;
+            }
+
+            const turboPercent = isTurboActive
+                ? (turboTimeLeft / (turboDuration + (upgrades.turboDuration.level - 1) * upgrades.turboDuration.effect)) * 100
+                : (1 - (turboCooldownLeft / turboCooldown)) * 100;
+
+            turboBar.style.width = `${turboPercent}%`;
+            turboBar.style.background = isTurboActive
+                ? 'linear-gradient(to right, #ff6b6b, #ff9500, #ffcc00)'
+                : 'linear-gradient(to right, #4a6491, #5d7cb9)';
+        }
+
+        // Kamera efektleri
+        function updateCameraEffects() {
+            if (!effectsEnabled) return;
+
+            const baseFOV = 60;
+            const speedFOV = Math.min(speed * 0.05, 15);
+            const turboFOV = isTurboActive ? 10 : 0;
+            camera.fov = baseFOV + speedFOV + turboFOV;
+            camera.updateProjectionMatrix();
+
+            if (cameraShakeEnabled) {
+                const speedShake = Math.min(speed * 0.001, 0.3);
+                const turboShake = isTurboActive ? 0.2 : 0;
+                cameraShake.intensity = Math.max(0, cameraShake.intensity - 0.05);
+
+                const totalShake = speedShake + turboShake + cameraShake.intensity;
+
+                if (totalShake > 0) {
+                    cameraShake.x = (Math.random() - 0.5) * totalShake;
+                    cameraShake.y = (Math.random() - 0.5) * totalShake;
+                }
+            }
+        }
+
+        // Gece/gündüz sistemi
+        function updateDayNightCycle() {
+            if (!nightModeEnabled) return;
+
+            dayTime = Math.min(score / 50000, 1);
+
+            const dayColors = [
+                new THREE.Color(0x87CEEB),
+                new THREE.Color(0x87CEEB),
+                new THREE.Color(0xFFA500),
+                new THREE.Color(0x1a1a2e)
+            ];
+
+            const colorIndex = Math.floor(dayTime * (dayColors.length - 1));
+            const colorProgress = (dayTime * (dayColors.length - 1)) % 1;
+
+            targetSkyColor = dayColors[colorIndex].clone().lerp(
+                dayColors[Math.min(colorIndex + 1, dayColors.length - 1)],
+                colorProgress
+            );
+
+            currentSkyColor.lerp(targetSkyColor, 0.01);
+            scene.background = currentSkyColor;
+
+            const ambientIntensity = 0.6 - (dayTime * 0.4);
+            scene.children.forEach(child => {
+                if (child.isAmbientLight) {
+                    child.intensity = ambientIntensity;
+                }
+            });
+        }
+
+        // Para sistemi
+        function updateMoneyDisplay() {
+            currentMoney.textContent = money;
+            lobbyMoney.textContent = money;
+            finalMoney.textContent = `${money} ₺`;
+        }
+
+        function saveMoney() {
+            localStorage.setItem('carRace_money', money.toString());
+        }
+
+        function loadMoney() {
+            const savedMoney = localStorage.getItem('carRace_money');
+            if (savedMoney) {
+                money = parseInt(savedMoney) || 0;
+                updateMoneyDisplay();
+            }
+        }
+
+        // Upgrade sistemi
+        function initializeUpgrades() {
+            const savedUpgrades = localStorage.getItem('carRace_upgrades');
+            if (savedUpgrades) {
+                const parsed = JSON.parse(savedUpgrades);
+                Object.keys(upgrades).forEach(key => {
+                    if (parsed[key]) {
+                        upgrades[key].level = parsed[key].level || 1;
+                    }
+                });
+            }
+
+            updateUpgradesUI();
+        }
+
+        function updateUpgradesUI() {
+            upgradesContainer.innerHTML = '';
+
+            Object.keys(upgrades).forEach(key => {
+                const upgrade = upgrades[key];
+                const div = document.createElement('div');
+                div.className = 'upgrade-item';
+
+                div.innerHTML = `
+                    <div class="upgrade-header">
+                        <span class="upgrade-name">${getUpgradeName(key)}</span>
+                        <span class="upgrade-level">Seviye ${upgrade.level}</span>
+                    </div>
+                    <div class="upgrade-cost">Maliyet: ${upgrade.cost * upgrade.level} ₺</div>
+                    <button class="upgrade-btn ${money < upgrade.cost * upgrade.level ? 'disabled' : ''}" 
+                            onclick="buyUpgrade('${key}')">
+                        GELİŞTİR
+                    </button>
+                `;
+
+                upgradesContainer.appendChild(div);
+            });
+        }
+
+        function getUpgradeName(key) {
+            const names = {
+                turboDuration: 'Turbo Süresi',
+                turboPower: 'Turbo Gücü',
+                enginePower: 'Motor Gücü'
+            };
+            return names[key] || key;
+        }
+
+        function buyUpgrade(upgradeKey) {
+            const upgrade = upgrades[upgradeKey];
+            const cost = upgrade.cost * upgrade.level;
+
+            if (money >= cost) {
+                money -= cost;
+                upgrade.level++;
+
+                saveMoney();
+                localStorage.setItem('carRace_upgrades', JSON.stringify(upgrades));
+                updateMoneyDisplay();
+                updateUpgradesUI();
+            }
+        }
+
+        // Görev sistemi
+        function startRandomMission() {
+            const mission = missions[Math.floor(Math.random() * missions.length)];
+            currentMission = { ...mission };
+            missionProgress = 0;
+
+            missionText.textContent = `Görev: ${mission.description}`;
+            missionProgressBar.style.width = '0%';
+            missionDisplay.style.display = 'block';
+            pauseMissionText.textContent = mission.description;
+
+            updateMissionProgress();
+        }
+
+        function updateMissionProgress() {
+            if (!currentMission) return;
+
+            const progressPercent = (missionProgress / currentMission.target) * 100;
+            missionProgressBar.style.width = `${Math.min(progressPercent, 100)}%`;
+
+            if (missionProgress >= currentMission.target) {
+                completeMission();
+            }
+        }
+
+        function completeMission() {
+            const reward = currentMission.reward;
+            money += reward;
+
+            const popup = document.createElement('div');
+            popup.className = 'bonus-popup';
+            popup.textContent = `GÖREV TAMAM! +${reward}₺`;
+            document.body.appendChild(popup);
+            setTimeout(() => popup.remove(), 2000);
+
+            updateMoneyDisplay();
+
+            setTimeout(() => startRandomMission(), 3000);
+        }
+
+        // Ayarlar
+        function initializeSettings() {
+            const savedSettings = localStorage.getItem('carRace_settings');
+            if (savedSettings) {
+                const settings = JSON.parse(savedSettings);
+                cameraShakeEnabled = settings.cameraShake !== false;
+                nightModeEnabled = settings.nightMode === true;
+                effectsEnabled = settings.effects !== false;
+
+                cameraShakeToggle.classList.toggle('active', cameraShakeEnabled);
+                nightModeToggle.classList.toggle('active', nightModeEnabled);
+                effectsToggle.classList.toggle('active', effectsEnabled);
+            }
+        }
+
+        function saveSettings() {
+            const settings = {
+                cameraShake: cameraShakeEnabled,
+                nightMode: nightModeEnabled,
+                effects: effectsEnabled
+            };
+            localStorage.setItem('carRace_settings', JSON.stringify(settings));
+        }
+
+        // Global fonksiyonlar
+        window.buyUpgrade = buyUpgrade;
+
+        // Uygulamayı başlat
+        setupEventListeners();
+    </script>
+</body>
+
+</html>
